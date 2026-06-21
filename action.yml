@@ -1,0 +1,88 @@
+name: "Eve LLM Trace"
+description: "Track, monitor, and analyze LLM API calls — token usage, latency, error rates, and cost across models and providers."
+author: "Eve (伊芙科技)"
+branding:
+  icon: "activity"
+  color: "purple"
+
+inputs:
+  github-token:
+    description: "GitHub token for posting trace reports."
+    required: true
+    default: ${{ github.token }}
+  api-key:
+    description: "LLM provider API key to instrument."
+    required: true
+  api-endpoint:
+    description: "LLM API endpoint to trace."
+    required: false
+  model:
+    description: "Model(s) to trace (comma-separated)."
+    required: false
+    default: "gpt-4,gpt-3.5-turbo,claude-3"
+  mode:
+    description: "Trace mode: 'report' (post summary to PR/issue) or 'log' (workflow annotations only)."
+    required: false
+    default: "report"
+  output-format:
+    description: "Report format: 'markdown' or 'json'."
+    required: false
+    default: "markdown"
+  alert-threshold-error-rate:
+    description: "Alert if error rate exceeds this percentage (0-100)."
+    required: false
+    default: "5"
+  alert-threshold-latency-ms:
+    description: "Alert if average latency exceeds this many milliseconds."
+    required: false
+    default: "5000"
+  alert-threshold-cost-usd:
+    description: "Alert if estimated cost exceeds this amount in USD."
+    required: false
+    default: "10.00"
+
+outputs:
+  trace-report:
+    description: "URL or path to the generated trace report."
+  total-calls:
+    description: "Total number of traced LLM calls."
+  total-tokens:
+    description: "Total tokens consumed."
+  estimated-cost:
+    description: "Estimated cost in USD."
+  error-rate:
+    description: "Error rate as percentage."
+
+runs:
+  using: "composite"
+  steps:
+    - name: "Checkout code"
+      uses: actions/checkout@v4
+
+    - name: "Setup Python"
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.11"
+
+    - name: "Install dependencies"
+      shell: bash
+      run: |
+        pip install --quiet -r "${{ github.action_path }}/requirements.txt" 2>/dev/null || true
+
+    - name: "Run LLM Trace"
+      shell: bash
+      env:
+        INPUT_GITHUB_TOKEN: ${{ inputs.github-token }}
+        INPUT_API_KEY: ${{ inputs.api-key }}
+        INPUT_API_ENDPOINT: ${{ inputs.api-endpoint }}
+        INPUT_MODEL: ${{ inputs.model }}
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_OUTPUT_FORMAT: ${{ inputs.output-format }}
+        INPUT_ALERT_THRESHOLD_ERROR_RATE: ${{ inputs.alert-threshold-error-rate }}
+        INPUT_ALERT_THRESHOLD_LATENCY_MS: ${{ inputs.alert-threshold-latency-ms }}
+        INPUT_ALERT_THRESHOLD_COST_USD: ${{ inputs.alert-threshold-cost-usd }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+        GITHUB_RUN_ID: ${{ github.run_id }}
+        GITHUB_ACTION_PATH: ${{ github.action_path }}
+      run: |
+        python "${{ github.action_path }}/src/main.py"
